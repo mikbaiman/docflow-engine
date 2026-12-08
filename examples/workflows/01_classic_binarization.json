@@ -1,0 +1,17 @@
+{
+  "id": "classic-binarization",
+  "name": "Classic document binarization",
+  "description": "Loader → RGB PNG Converter → Binarization (Otsu). The canonical clean-up pipeline for scanned pages.",
+  "pipeline": {
+    "name": "Classic document binarization",
+    "nodes": [
+      { "id": "loader", "plugin": "image_loader", "config": {}, "ui": { "position": { "x": 0, "y": 80 } } },
+      { "id": "rgb", "plugin": "rgb_png_converter", "config": {}, "ui": { "position": { "x": 320, "y": 80 } } },
+      { "id": "binarize_otsu", "plugin": "binarization", "config": { "method": "otsu" }, "ui": { "position": { "x": 660, "y": 40 } } }
+    ],
+    "edges": [
+      { "source": "loader", "source_port": "image", "target": "rgb", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "binarize_otsu", "target_port": "image" }
+    ]
+  }
+}

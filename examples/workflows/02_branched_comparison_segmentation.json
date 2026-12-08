@@ -1,0 +1,21 @@
+{
+  "id": "branched-comparison",
+  "name": "Branched comparison + AI segmentation",
+  "description": "One RGB source feeding three branches in parallel: Global threshold (110), Otsu, and the ONNX pixel segmentation template. Compare them on manuscript_uneven_lighting.png.",
+  "pipeline": {
+    "name": "Branched comparison + AI segmentation",
+    "nodes": [
+      { "id": "loader", "plugin": "image_loader", "config": {}, "ui": { "position": { "x": 0, "y": 360 } } },
+      { "id": "rgb", "plugin": "rgb_png_converter", "config": {}, "ui": { "position": { "x": 320, "y": 360 } } },
+      { "id": "binarize_global", "plugin": "binarization", "config": { "method": "global", "threshold": 110 }, "ui": { "position": { "x": 680, "y": -40 } } },
+      { "id": "binarize_otsu", "plugin": "binarization", "config": { "method": "otsu" }, "ui": { "position": { "x": 680, "y": 340 } } },
+      { "id": "segment", "plugin": "ai_segmentation", "config": {}, "ui": { "position": { "x": 680, "y": 700 } } }
+    ],
+    "edges": [
+      { "source": "loader", "source_port": "image", "target": "rgb", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "binarize_global", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "binarize_otsu", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "segment", "target_port": "image" }
+    ]
+  }
+}

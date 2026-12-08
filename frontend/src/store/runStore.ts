@@ -21,6 +21,7 @@ interface RunState {
   viewer: ViewerTarget | null
 
   upload: (files: File[]) => Promise<void>
+  loadSampleBatch: () => Promise<void>
   clearBatch: () => void
   startRun: (pipeline: PipelineSpec) => Promise<void>
   setRun: (run: Run) => void
@@ -48,6 +49,16 @@ export const useRunStore = create<RunState>()(
         set({ uploading: true, uploadError: null })
         try {
           set({ batch: await api.uploadBatch(files), run: null })
+        } catch (err) {
+          set({ uploadError: message(err) })
+        } finally {
+          set({ uploading: false })
+        }
+      },
+      loadSampleBatch: async () => {
+        set({ uploading: true, uploadError: null })
+        try {
+          set({ batch: await api.createSampleBatch(), run: null })
         } catch (err) {
           set({ uploadError: message(err) })
         } finally {

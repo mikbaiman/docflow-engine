@@ -1,9 +1,10 @@
-import { ImagePlus, Loader2, X } from 'lucide-react'
+import { Images, ImagePlus, Loader2, X } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { api } from '@/services/api'
+import { useCatalogStore } from '@/store/catalogStore'
 import { useRunStore } from '@/store/runStore'
 
 const ACCEPT = 'image/png,image/jpeg,image/tiff,image/bmp,image/webp,.tif,.tiff'
@@ -15,6 +16,8 @@ export function BatchPanel() {
   const uploadError = useRunStore((s) => s.uploadError)
   const upload = useRunStore((s) => s.upload)
   const clearBatch = useRunStore((s) => s.clearBatch)
+  const loadSampleBatch = useRunStore((s) => s.loadSampleBatch)
+  const sampleCount = useCatalogStore((s) => s.sampleImages.length)
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
@@ -91,6 +94,17 @@ export function BatchPanel() {
           e.target.value = ''
         }}
       />
+      {sampleCount > 0 && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="mt-1.5 w-full"
+          disabled={uploading}
+          onClick={() => void loadSampleBatch()}
+        >
+          <Images className="size-3.5" /> Use {sampleCount} sample images
+        </Button>
+      )}
       {uploadError && <p className="mt-2 text-[11px] text-red-600">{uploadError}</p>}
     </section>
   )

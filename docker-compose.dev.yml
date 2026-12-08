@@ -13,6 +13,7 @@ services:
       - ./backend/docflow:/app/docflow
       - ./backend/plugins:/app/plugins
       - ./backend/tests:/app/tests
+      - ./examples:/app/examples:ro
       - artifacts:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]

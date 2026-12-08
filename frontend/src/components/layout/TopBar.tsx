@@ -1,12 +1,13 @@
-import { AlertTriangle, CircleCheck, FileDown, FileUp, Loader2, Play, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, CircleCheck, FileDown, FileUp, Loader2, Play, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import { examplePipeline, toPipelineSpec } from '@/lib/pipeline'
-import { useCatalogStore } from '@/store/catalogStore'
+import { toPipelineSpec } from '@/lib/pipeline'
 import { usePipelineStore } from '@/store/pipelineStore'
 import { isActive, useRunStore } from '@/store/runStore'
 import type { PipelineSpec } from '@/types/pipeline'
+
+import { ExamplesMenu } from './ExamplesMenu'
 
 function RunStatusText() {
   const run = useRunStore((s) => s.run)
@@ -40,7 +41,6 @@ export function TopBar() {
   const nodeCount = usePipelineStore((s) => s.nodes.length)
   const loadSpec = usePipelineStore((s) => s.loadSpec)
   const clear = usePipelineStore((s) => s.clear)
-  const plugins = useCatalogStore((s) => s.pluginList)
   const batch = useRunStore((s) => s.batch)
   const starting = useRunStore((s) => s.starting)
   const running = useRunStore((s) => isActive(s.run))
@@ -93,20 +93,13 @@ export function TopBar() {
         aria-label="Pipeline name"
       />
 
+      <ExamplesMenu />
       <div className="flex items-center gap-0.5">
         <Button variant="ghost" size="icon" title="Export pipeline JSON" onClick={exportJson}>
           <FileDown className="size-4" />
         </Button>
         <Button variant="ghost" size="icon" title="Import pipeline JSON" onClick={() => fileRef.current?.click()}>
           <FileUp className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Load example pipeline"
-          onClick={() => loadSpec(examplePipeline(plugins))}
-        >
-          <Sparkles className="size-4" />
         </Button>
         <Button variant="ghost" size="icon" title="Clear canvas" onClick={clear}>
           <Trash2 className="size-4" />

@@ -13,8 +13,12 @@ services:
     environment:
       DOCFLOW_STORAGE_DIR: /data
       DOCFLOW_PLUGIN_DIRS: /app/plugins
+      # example workflows + sample generator come from the repo; samples are seeded into the volume
+      DOCFLOW_EXAMPLES_DIR: /app/examples
+      DOCFLOW_SAMPLES_DIR: /data/sample_images
     volumes:
       - artifacts:/data
+      - ./examples:/app/examples:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     restart: unless-stopped

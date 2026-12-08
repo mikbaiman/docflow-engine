@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 import type { PortTypeMap } from '@/lib/ports'
 import { api } from '@/services/api'
+import type { ExampleWorkflow, SampleImage } from '@/types/examples'
 import type { PluginLoadError, PluginManifest } from '@/types/plugin'
 
 interface CatalogState {
@@ -11,6 +12,8 @@ interface CatalogState {
   pluginList: PluginManifest[]
   portTypes: PortTypeMap
   loadErrors: PluginLoadError[]
+  exampleWorkflows: ExampleWorkflow[]
+  sampleImages: SampleImage[]
   load: (opts?: { rescan?: boolean }) => Promise<void>
 }
 
@@ -21,11 +24,19 @@ export const useCatalogStore = create<CatalogState>()((set) => ({
   pluginList: [],
   portTypes: {},
   loadErrors: [],
+  exampleWorkflows: [],
+  sampleImages: [],
   load: async ({ rescan = false } = {}) => {
     set({ status: 'loading', error: null })
     try {
-      const catalog = rescan ? await api.reloadPlugins() : await api.getCatalog()
+      const [catalog, examples] = await Promise.all([
+        rescan ? api.reloadPlugins() : api.getCatalog(),
+        // Examples are optional: the editor works without them.
+        api.getExamples().catch(() => ({ workflows: [], sample_images: [] })),
+      ])
       set({
+        exampleWorkflows: examples.workflows,
+        sampleImages: examples.sample_images,
         status: 'ready',
         pluginList: catalog.plugins,
         plugins: Object.fromEntries(catalog.plugins.map((p) => [p.id, p])),

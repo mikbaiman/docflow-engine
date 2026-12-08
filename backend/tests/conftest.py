@@ -72,6 +72,26 @@ def batch(batches: BatchService):
     )
 
 
+EXAMPLES_DIR = BACKEND_ROOT.parent / "examples"
+
+
+@pytest.fixture(scope="session")
+def samples_dir(tmp_path_factory) -> Path:
+    """The synthetic sample images, generated once per test session into a temp dir."""
+    from docflow.core.examples import ExampleService
+
+    out = tmp_path_factory.mktemp("sample_images")
+    ExampleService(EXAMPLES_DIR, out, batches=None).seed_samples()  # type: ignore[arg-type]
+    return out
+
+
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
-    return Settings(storage_dir=tmp_path / "api-data", plugin_dirs=[PLUGIN_DIR], max_workers=1)
+def settings(tmp_path: Path, samples_dir: Path) -> Settings:
+    return Settings(
+        storage_dir=tmp_path / "api-data",
+        plugin_dirs=[PLUGIN_DIR],
+        examples_dir=EXAMPLES_DIR,
+        samples_dir=samples_dir,
+        seed_examples=False,
+        max_workers=1,
+    )

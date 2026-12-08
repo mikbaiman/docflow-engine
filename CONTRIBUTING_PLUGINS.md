@@ -156,4 +156,9 @@ def test_median(registry, tmp_path):
     assert out["image"].size == my_image.size
 ```
 
+To try a new node on realistic input, load an example from **Examples ▾**, wire your node in, and click
+**Use 4 sample images** in the Batch panel. You can also add a preset of your own: drop a JSON file into
+`examples/workflows/`. It has the same shape as the existing ones (`id`, `name`, `description`,
+`pipeline`), and it is served by `GET /api/examples` and listed in the UI automatically.
+
 Run `make test` and `make lint` before opening a PR.

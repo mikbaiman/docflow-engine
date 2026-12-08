@@ -1,4 +1,5 @@
 /** Thin, typed client for the docflow REST API. The only module that knows about URLs. */
+import type { ExampleCatalog } from '@/types/examples'
 import type { PipelineSpec, ValidationResult } from '@/types/pipeline'
 import type { PluginCatalog } from '@/types/plugin'
 import type { Batch, Run } from '@/types/run'
@@ -56,6 +57,9 @@ export const api = {
     files.forEach((f) => form.append('files', f, f.name))
     return request<Batch>('/batches', { method: 'POST', body: form })
   },
+
+  getExamples: () => request<ExampleCatalog>('/examples'),
+  createSampleBatch: () => request<Batch>('/examples/sample-batch', { method: 'POST' }),
 
   validatePipeline: (pipeline: PipelineSpec, signal?: AbortSignal) =>
     request<ValidationResult>('/pipelines/validate', { ...json(pipeline), signal }),

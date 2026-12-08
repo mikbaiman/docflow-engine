@@ -26,6 +26,17 @@ class Settings(BaseSettings):
         default_factory=lambda: [BACKEND_ROOT / "plugins"],
         description="Comma-separated list of directories scanned for plugins.",
     )
+    examples_dir: Path = Field(
+        default=BACKEND_ROOT.parent / "examples",
+        description="Folder with workflows/*.json and generate_samples.py.",
+    )
+    samples_dir: Path | None = Field(
+        default=None,
+        description="Where sample images live (default: <examples_dir>/sample_images).",
+    )
+    seed_examples: bool = Field(
+        default=True, description="Generate the synthetic sample images on start-up if missing."
+    )
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
@@ -39,6 +50,10 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [v.strip() for v in value.split(",") if v.strip()]
         return value
+
+    @property
+    def resolved_samples_dir(self) -> Path:
+        return self.samples_dir or self.examples_dir / "sample_images"
 
     @property
     def max_upload_bytes(self) -> int:

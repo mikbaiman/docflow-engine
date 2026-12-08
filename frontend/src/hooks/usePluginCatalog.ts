@@ -16,6 +16,10 @@ export function usePluginCatalog() {
   useEffect(() => {
     if (status !== 'ready') return
     const { initialized, loadSpec } = usePipelineStore.getState()
-    if (!initialized) loadSpec(examplePipeline(useCatalogStore.getState().pluginList))
+    if (initialized) return
+    const { exampleWorkflows, pluginList } = useCatalogStore.getState()
+    // Prefer the richest bundled example; fall back to a built-in starter graph.
+    const preset = exampleWorkflows.at(-1)
+    loadSpec(preset ? preset.pipeline : examplePipeline(pluginList))
   }, [status])
 }
