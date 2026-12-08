@@ -1,0 +1,48 @@
+# ---- OS / editors ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
+
+# ---- env / secrets ---------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ---- Python ----------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ---- Node / frontend -------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+npm-debug.log*
+.eslintcache
+
+# ---- docflow runtime data / pipeline artifacts -----------------------------
+backend/.data/
+/data/
+# model weights are deployment artifacts, not source
+*.onnx
+*.pt
+*.pth
+
+# ---- local tooling ---------------------------------------------------------
+.claude/settings.local.json

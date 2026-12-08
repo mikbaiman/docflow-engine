@@ -1,0 +1,34 @@
+# Hot-reload development overlay:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Backend (uvicorn --reload) on :8000, Vite HMR on :5173.
+services:
+  backend:
+    build:
+      target: dev
+    image: docflow-backend:dev
+    environment:
+      DOCFLOW_ENVIRONMENT: development
+      DOCFLOW_CORS_ORIGINS: http://localhost:5173
+    volumes:
+      - ./backend/docflow:/app/docflow
+      - ./backend/plugins:/app/plugins
+      - ./backend/tests:/app/tests
+      - artifacts:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build:
+      target: dev
+    image: docflow-frontend:dev
+    environment:
+      VITE_API_PROXY: http://backend:8000
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports: !override
+      - "5173:5173"

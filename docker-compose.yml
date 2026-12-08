@@ -1,0 +1,38 @@
+# Production-like stack:  docker compose up --build  ->  http://localhost:8080
+name: docflow
+
+services:
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    image: docflow-backend:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DOCFLOW_STORAGE_DIR: /data
+      DOCFLOW_PLUGIN_DIRS: /app/plugins
+    volumes:
+      - artifacts:/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runtime
+    image: docflow-frontend:latest
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  # Shared, persistent storage for uploaded batches, step outputs and the step cache.
+  artifacts:
