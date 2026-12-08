@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +80,7 @@ def run_workflow(registry, store, batches, samples_dir):
         view = manager.submit(load_workflow(stem).pipeline, batch.id)
         return batch, manager.wait(view.id, timeout=120)
 
+    _run.manager = manager  # type: ignore[attr-defined]
     yield _run
     manager.shutdown()
 
@@ -136,6 +139,40 @@ def test_branched_comparison_workflow(run_workflow, store):
     assert abs(g.mean() - o.mean()) > 0.05
 
 
+def test_reconstruction_workflow_pauses_then_exports_bundles(run_workflow, store):
+    batch, run = run_workflow("end_to_end")
+    assert run.status == RunStatus.AWAITING_INPUT
+    summary = run.node_summary
+    assert summary["segment"].done == summary["refine"].awaiting == len(EXPECTED_SAMPLES)
+    assert summary["bundle"].status == NodeStatus.PENDING
+
+    # Act as the user: confirm each page's proposed mask (pre-filled from the AI model).
+    manager = run_workflow.manager
+    for item in run.items:
+        payload = item.nodes["refine"].interaction.payload
+        mask = store.get_value(payload["mask"].id)
+        assert np.asarray(mask).max() == 1
+        manager.resume(
+            run.id, item.item_id, "refine", {"mask": store.get_bytes(payload["mask"].id)}
+        )
+    run = manager.wait(run.id, timeout=120)
+    assert run.status == RunStatus.COMPLETED
+
+    for item, source in zip(run.items, batch.items, strict=True):
+        assert {s.status for s in item.nodes.values()} <= {NodeStatus.DONE, NodeStatus.CACHED}
+        data = store.get_value(item.nodes["glyphs"].outputs["data"].id)
+        assert data["count"] > 10, item.filename  # real glyphs found on every sample page
+        doc = store.get_value(item.nodes["structure"].outputs["document"].id)
+        assert len(doc["groups"]) >= 2
+        bundle = zipfile.ZipFile(
+            io.BytesIO(store.get_value(item.nodes["bundle"].outputs["bundle"].id))
+        )
+        stem = Path(source.filename).stem
+        assert {f"{stem}/mask.png", f"{stem}/document.xml", f"{stem}/glyphs/index.json"} <= set(
+            bundle.namelist()
+        )
+
+
 def test_rgb_step_is_shared_between_workflows(run_workflow):
     """The common prefix (loader -> rgb) is computed once and reused from the step cache."""
     run_workflow("classic")
@@ -152,6 +189,7 @@ def test_examples_api_end_to_end(settings):
         assert [w["id"] for w in catalog["workflows"]] == [
             "classic-binarization",
             "branched-comparison",
+            "end-to-end-reconstruction",
         ]
         assert {s["filename"] for s in catalog["sample_images"]} == set(EXPECTED_SAMPLES)
 
@@ -164,9 +202,24 @@ def test_examples_api_end_to_end(settings):
                 "/api/runs", json={"pipeline": workflow["pipeline"], "batch_id": batch_id}
             ).json()
             deadline = time.monotonic() + 120
-            while run["status"] in ("queued", "running") and time.monotonic() < deadline:
+            while run["status"] != "completed" and time.monotonic() < deadline:
                 time.sleep(0.1)
                 run = client.get(f"/api/runs/{run['id']}").json()
+                assert run["status"] != "failed", workflow["id"]
+                if run["status"] == "awaiting_input":
+                    # act as the user: confirm the editor's initial mask unchanged
+                    for item in run["items"]:
+                        for node_id, state in item["nodes"].items():
+                            if state["status"] != "awaiting_user_input":
+                                continue
+                            mask_id = state["interaction"]["payload"]["mask"]["id"]
+                            mask = client.get(f"/api/artifacts/{mask_id}").content
+                            resp = client.post(
+                                f"/api/runs/{run['id']}/items/{item['item_id']}"
+                                f"/nodes/{node_id}/input",
+                                files={"mask": ("mask.png", mask, "image/png")},
+                            )
+                            assert resp.status_code == 200, resp.text
             assert run["status"] == "completed", workflow["id"]
             for node_id, summary in run["node_summary"].items():
                 assert summary["done"] == len(EXPECTED_SAMPLES), node_id

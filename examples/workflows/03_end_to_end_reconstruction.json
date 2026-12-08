@@ -1,0 +1,31 @@
+{
+  "id": "end-to-end-reconstruction",
+  "name": "End-to-end document reconstruction",
+  "description": "Segmentation → Interactive Mask Refiner (pauses for you) → Glyph Extraction → Structure Mapper → Bundle Export (.zip per document).",
+  "pipeline": {
+    "name": "End-to-end document reconstruction",
+    "nodes": [
+      { "id": "loader", "plugin": "image_loader", "config": {}, "ui": { "position": { "x": 0, "y": 260 } } },
+      { "id": "rgb", "plugin": "rgb_png_converter", "config": {}, "ui": { "position": { "x": 300, "y": 260 } } },
+      { "id": "segment", "plugin": "ai_segmentation", "config": {}, "ui": { "position": { "x": 600, "y": 420 } } },
+      { "id": "refine", "plugin": "interactive_mask_refiner", "config": {}, "ui": { "position": { "x": 920, "y": 220 } } },
+      { "id": "glyphs", "plugin": "glyph_extractor", "config": {}, "ui": { "position": { "x": 1240, "y": 220 } } },
+      { "id": "structure", "plugin": "structure_mapper", "config": {}, "ui": { "position": { "x": 1560, "y": 340 } } },
+      { "id": "bundle", "plugin": "bundle_exporter", "config": {}, "ui": { "position": { "x": 1880, "y": 160 } } }
+    ],
+    "edges": [
+      { "source": "loader", "source_port": "image", "target": "rgb", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "segment", "target_port": "image" },
+      { "source": "rgb", "source_port": "image", "target": "refine", "target_port": "image" },
+      { "source": "segment", "source_port": "mask", "target": "refine", "target_port": "mask" },
+      { "source": "refine", "source_port": "mask", "target": "glyphs", "target_port": "mask" },
+      { "source": "rgb", "source_port": "image", "target": "glyphs", "target_port": "image" },
+      { "source": "glyphs", "source_port": "data", "target": "structure", "target_port": "data" },
+      { "source": "rgb", "source_port": "image", "target": "bundle", "target_port": "image" },
+      { "source": "refine", "source_port": "mask", "target": "bundle", "target_port": "mask" },
+      { "source": "glyphs", "source_port": "glyphs", "target": "bundle", "target_port": "glyphs" },
+      { "source": "structure", "source_port": "document", "target": "bundle", "target_port": "data" },
+      { "source": "structure", "source_port": "xml", "target": "bundle", "target_port": "xml" }
+    ]
+  }
+}

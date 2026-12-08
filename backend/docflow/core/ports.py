@@ -11,14 +11,25 @@ change, because the UI receives the full type table from ``GET /api/plugins``.
 
 from __future__ import annotations
 
-import io
-import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from PIL import Image
+
+from docflow.core.codecs import (
+    MASK_PALETTE,
+    BytesCodec,
+    GlyphCollectionCodec,
+    JsonCodec,
+    PngImageCodec,
+    TextCodec,
+    colorize_mask,
+    glyph_contact_sheet,
+)
+
+__all__ = ["MASK_PALETTE", "Codec", "PortType", "PortTypeInfo", "colorize_mask"]
 
 
 class Codec(Protocol):
@@ -32,38 +43,6 @@ class Codec(Protocol):
     def decode(self, data: bytes) -> Any: ...
 
 
-class PngImageCodec:
-    """Lossless PNG codec for :class:`PIL.Image.Image` values."""
-
-    media_type = "image/png"
-    extension = "png"
-
-    def encode(self, value: Any) -> bytes:
-        if not isinstance(value, Image.Image):
-            raise TypeError(f"expected PIL.Image.Image, got {type(value).__name__}")
-        buf = io.BytesIO()
-        value.save(buf, format="PNG", optimize=False)
-        return buf.getvalue()
-
-    def decode(self, data: bytes) -> Any:
-        image = Image.open(io.BytesIO(data))
-        image.load()
-        return image
-
-
-class JsonCodec:
-    """Canonical JSON codec for plain Python data."""
-
-    media_type = "application/json"
-    extension = "json"
-
-    def encode(self, value: Any) -> bytes:
-        return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-
-    def decode(self, data: bytes) -> Any:
-        return json.loads(data)
-
-
 @dataclass(frozen=True)
 class PortTypeInfo:
     id: str
@@ -73,9 +52,12 @@ class PortTypeInfo:
     parent: str | None = None
     codec: Codec = field(default_factory=PngImageCodec, compare=False, repr=False)
     # Optional: turn a decoded value into a human-friendly preview image (e.g. colour a mask).
-    preview: Callable[[Image.Image], Image.Image] | None = field(
-        default=None, compare=False, repr=False
-    )
+    preview: Callable[[Any], Image.Image] | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def previewable(self) -> bool:
+        """True if the artifact viewer can render values of this type as an image."""
+        return self.preview is not None or self.codec.media_type.startswith("image/")
 
 
 class PortType:
@@ -87,6 +69,9 @@ class PortType:
     IMAGE_BINARY = "IMAGE_BINARY"
     PIXEL_MASK = "PIXEL_MASK"
     JSON_DATA = "JSON_DATA"
+    GLYPH_COLLECTION = "GLYPH_COLLECTION"
+    XML_DOCUMENT = "XML_DOCUMENT"
+    ARCHIVE_ZIP = "ARCHIVE_ZIP"
 
 
 _lock = threading.Lock()
@@ -126,31 +111,6 @@ def is_compatible(output_type: str, input_type: str) -> bool:
     return False
 
 
-# Distinct colours for mask class ids 0..N (0 = background, rendered white).
-MASK_PALETTE = [
-    (255, 255, 255),
-    (245, 158, 11),
-    (59, 130, 246),
-    (16, 185, 129),
-    (239, 68, 68),
-    (168, 85, 247),
-    (236, 72, 153),
-    (20, 184, 166),
-    (234, 179, 8),
-    (99, 102, 241),
-]
-
-
-def colorize_mask(mask: Image.Image) -> Image.Image:
-    """Render a class-id mask with a categorical palette."""
-    flat = [c for rgb in MASK_PALETTE for c in rgb]
-    flat += [128] * (768 - len(flat))
-    paletted = mask.convert("L").copy()
-    paletted = paletted.convert("P")
-    paletted.putpalette(flat)
-    return paletted.convert("RGB")
-
-
 _png = PngImageCodec()
 for _info in (
     PortTypeInfo(
@@ -185,5 +145,30 @@ for _info in (
         colorize_mask,
     ),
     PortTypeInfo(PortType.JSON_DATA, "JSON", "#10b981", "Structured data.", None, JsonCodec()),
+    PortTypeInfo(
+        PortType.GLYPH_COLLECTION,
+        "Glyphs",
+        "#ec4899",
+        "Cropped glyph images with bounding boxes (zip of PNGs + index.json).",
+        None,
+        GlyphCollectionCodec(),
+        glyph_contact_sheet,
+    ),
+    PortTypeInfo(
+        PortType.XML_DOCUMENT,
+        "XML",
+        "#0d9488",
+        "Structured XML document.",
+        None,
+        TextCodec("application/xml", "xml"),
+    ),
+    PortTypeInfo(
+        PortType.ARCHIVE_ZIP,
+        "Zip bundle",
+        "#78716c",
+        "Downloadable .zip archive.",
+        None,
+        BytesCodec("application/zip", "zip"),
+    ),
 ):
     register_port_type(_info)

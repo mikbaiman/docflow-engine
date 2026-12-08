@@ -40,15 +40,18 @@ def preview_artifact(
         ref = services.store.get_ref(artifact_id)
     except ArtifactNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found") from None
-    if not ref.media_type.startswith("image/"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Artifact is not an image")
+    port_type = get_port_type(ref.port_type)
+    if not port_type.previewable:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Artifact has no image preview")
 
     cache_dir = services.store.scratch_dir("previews")
     cached = cache_dir / f"{artifact_id}_{size}.png"
     if not cached.exists():
-        frame = open_first_frame(services.store.local_path(artifact_id), exif=False)
-        port_type = get_port_type(ref.port_type)
-        frame = to_standard_mode(port_type.preview(frame) if port_type.preview else frame)
+        if port_type.preview is not None:
+            frame = port_type.preview(services.store.get_value(artifact_id))
+        else:
+            frame = open_first_frame(services.store.local_path(artifact_id), exif=False)
+        frame = to_standard_mode(frame)
         if frame.mode == "1":
             frame = frame.convert("L")  # smooth downscaling instead of nearest-neighbour
         frame.thumbnail((size, size), Image.Resampling.LANCZOS)

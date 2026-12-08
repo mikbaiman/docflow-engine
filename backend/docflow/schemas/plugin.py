@@ -22,6 +22,7 @@ class PortTypeSchema(BaseModel):
     description: str = ""
     parent: str | None = None
     media_type: str
+    previewable: bool = False
 
 
 class PluginManifest(BaseModel):
@@ -35,6 +36,9 @@ class PluginManifest(BaseModel):
     outputs: list[PortSchema]
     config_schema: dict[str, Any]
     execution_mode: str
+    interactive: bool = False
+    interaction_kind: str | None = None
+    provides_batch: bool = False
     source: str
 
 

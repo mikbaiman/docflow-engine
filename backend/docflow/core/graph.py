@@ -33,6 +33,8 @@ class CompiledPipeline:
     # node_id -> input port -> (source node, source port)
     incoming: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
 
+    batch_provider: str | None = None  # node id of the batch-providing source node, if any
+
     def plugin_of(self, node_id: str) -> str:
         return next(n.plugin for n in self.spec.nodes if n.id == node_id)
 
@@ -160,6 +162,19 @@ def compile_pipeline(spec: PipelineSpec, registry: PluginRegistry) -> CompiledPi
                     )
                 )
 
+    providers = [
+        n.id
+        for n in nodes.values()
+        if n.plugin in registry and registry.get(n.plugin).provides_batch
+    ]
+    if len(providers) > 1:
+        issues.append(
+            ValidationIssue(
+                message="Only one batch-providing source node (e.g. IIIF importer) is allowed.",
+                node_id=providers[1],
+            )
+        )
+
     order = topological_order(list(nodes), spec.edges)
     if order is None:
         issues.append(ValidationIssue(message="Pipeline contains a cycle."))
@@ -167,7 +182,13 @@ def compile_pipeline(spec: PipelineSpec, registry: PluginRegistry) -> CompiledPi
 
     if issues:
         raise PipelineValidationError(issues)
-    return CompiledPipeline(spec=spec, order=order, configs=configs, incoming=dict(incoming))
+    return CompiledPipeline(
+        spec=spec,
+        order=order,
+        configs=configs,
+        incoming=dict(incoming),
+        batch_provider=providers[0] if providers else None,
+    )
 
 
 def validate_pipeline(spec: PipelineSpec, registry: PluginRegistry) -> ValidationResult:

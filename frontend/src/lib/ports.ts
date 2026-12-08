@@ -24,5 +24,6 @@ export function portColor(type: string, types: PortTypeMap): string {
   return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length] ?? '#64748b'
 }
 
-export const isImageType = (type: string, types: PortTypeMap) =>
-  types[type]?.media_type.startsWith('image/') ?? false
+/** Whether the backend can render an image preview for values of this port type. */
+export const isPreviewable = (type: string, types: PortTypeMap) =>
+  types[type]?.previewable ?? false

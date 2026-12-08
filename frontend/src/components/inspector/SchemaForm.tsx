@@ -102,6 +102,19 @@ function FieldControl({
     case 'boolean':
       return <Switch id={id} checked={Boolean(value)} onChange={onChange} label={field.label} />
     case 'text':
+      if (field.multiline) {
+        return (
+          <textarea
+            id={id}
+            value={String(value ?? '')}
+            maxLength={field.maxLength}
+            rows={6}
+            spellCheck={false}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full resize-y rounded-lg border border-zinc-200 bg-white px-2 py-1.5 font-mono text-[11px] leading-relaxed shadow-xs focus:border-zinc-400 focus:outline-none"
+          />
+        )
+      }
       return (
         <input
           id={id}

@@ -64,7 +64,13 @@ def test_end_to_end_run_and_artifacts(client):
     assert resp.status_code == 202, resp.text
     run = wait_for(client, resp.json()["id"])
     assert run["status"] == "completed"
-    assert run["node_summary"]["bin"] == {"status": "done", "done": 2, "total": 2, "failed": 0}
+    assert run["node_summary"]["bin"] == {
+        "status": "done",
+        "done": 2,
+        "total": 2,
+        "failed": 0,
+        "awaiting": 0,
+    }
 
     ref = run["items"][0]["nodes"]["bin"]["outputs"]["image"]
     raw = client.get(f"/api/artifacts/{ref['id']}")

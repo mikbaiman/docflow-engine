@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { api } from '@/services/api'
 import { useCatalogStore } from '@/store/catalogStore'
+import { usePipelineStore } from '@/store/pipelineStore'
 import { useRunStore } from '@/store/runStore'
 
 const ACCEPT = 'image/png,image/jpeg,image/tiff,image/bmp,image/webp,.tif,.tiff'
@@ -18,6 +19,10 @@ export function BatchPanel() {
   const clearBatch = useRunStore((s) => s.clearBatch)
   const loadSampleBatch = useRunStore((s) => s.loadSampleBatch)
   const sampleCount = useCatalogStore((s) => s.sampleImages.length)
+  const plugins = useCatalogStore((s) => s.plugins)
+  const provider = usePipelineStore((s) =>
+    s.nodes.map((n) => plugins[n.data.pluginId]).find((p) => p?.provides_batch),
+  )
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
@@ -40,6 +45,12 @@ export function BatchPanel() {
         )}
       </div>
 
+      {provider && (
+        <p className="mb-2 rounded-lg bg-sky-50 px-2.5 py-2 text-[11px] leading-snug text-sky-800">
+          This pipeline gets its pages from <b className="font-semibold">{provider.name}</b>; uploaded
+          images are not used.
+        </p>
+      )}
       {batch && batch.items.length > 0 && (
         <div className="mb-2 grid max-h-40 grid-cols-4 gap-1.5 overflow-y-auto">
           {batch.items.map((item) => (

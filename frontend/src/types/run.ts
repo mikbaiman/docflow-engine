@@ -1,8 +1,15 @@
 /** Mirrors `docflow/schemas/run.py` and `batch.py`. */
 import type { PipelineSpec } from './pipeline'
 
-export type NodeStatus = 'pending' | 'running' | 'done' | 'cached' | 'skipped' | 'failed' | 'waiting'
-export type RunStatus = 'queued' | 'running' | 'completed' | 'failed'
+export type NodeStatus =
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'cached'
+  | 'skipped'
+  | 'failed'
+  | 'awaiting_user_input'
+export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'awaiting_input'
 
 export interface ArtifactRef {
   id: string
@@ -10,11 +17,20 @@ export interface ArtifactRef {
   media_type: string
 }
 
+/** Editor payload of a node paused for human input. */
+export interface InteractionRequest {
+  kind: string
+  payload: Record<string, ArtifactRef>
+  response_ports: string[]
+  params: Record<string, unknown>
+}
+
 export interface NodeRunState {
   status: NodeStatus
   outputs: Record<string, ArtifactRef>
   error: string | null
   duration_ms: number | null
+  interaction: InteractionRequest | null
 }
 
 export interface ItemRunState {
@@ -28,11 +44,12 @@ export interface NodeSummary {
   done: number
   total: number
   failed: number
+  awaiting: number
 }
 
 export interface Run {
   id: string
-  batch_id: string
+  batch_id: string | null
   status: RunStatus
   created_at: string
   finished_at: string | null

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, CircleDashed, Clock, Loader2, Zap, SkipForward } from 'lucide-react'
+import { Brush, Check, CircleAlert, CircleDashed, Loader2, SkipForward, Zap } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
 import type { NodeStatus } from '@/types/run'
@@ -10,7 +10,11 @@ const STYLES: Record<NodeStatus, { label: string; className: string; Icon: typeo
   cached: { label: 'Cached', className: 'bg-sky-50 text-sky-700', Icon: Zap },
   skipped: { label: 'Skipped', className: 'bg-amber-50 text-amber-700', Icon: SkipForward },
   failed: { label: 'Failed', className: 'bg-red-50 text-red-600', Icon: CircleAlert },
-  waiting: { label: 'Waiting', className: 'bg-violet-50 text-violet-700', Icon: Clock },
+  awaiting_user_input: {
+    label: 'Needs input',
+    className: 'bg-violet-100 text-violet-700',
+    Icon: Brush,
+  },
 }
 
 export function StatusBadge({

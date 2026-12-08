@@ -54,6 +54,8 @@ class ProcessContext:
     item_id: str
     work_dir: Path
     source: SourceItem | None = None
+    # Interactive nodes only: values submitted by the user, keyed by ``response_ports`` name.
+    user_input: dict[str, Any] | None = None
     logger: logging.Logger = field(default_factory=lambda: logging.getLogger("docflow.plugin"))
     extras: dict[str, Any] = field(default_factory=dict)
 
@@ -66,6 +68,22 @@ class SourceItem:
     filename: str
     artifact_id: str
     path: Path
+
+
+@dataclass(frozen=True)
+class FetchedFile:
+    """A file produced by a batch provider (becomes one batch item)."""
+
+    filename: str
+    data: bytes
+
+
+@dataclass
+class BatchFetchContext:
+    run_id: str
+    work_dir: Path
+    max_file_bytes: int
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("docflow.plugin"))
 
 
 class BaseProcessor[ConfigT: BaseModel](ABC):
@@ -98,10 +116,25 @@ class BaseProcessor[ConfigT: BaseModel](ABC):
     inputs: ClassVar[list[Port]] = []
     outputs: ClassVar[list[Port]] = []
     config_model: ClassVar[type[BaseModel]] = EmptyConfig
-    # Reserved for future phases (human-in-the-loop nodes, remote GPU workers).
+    # Reserved for future phases (e.g. remote GPU workers).
     execution_mode: ClassVar[ExecutionMode] = "local"
     # Set to False for non-deterministic steps whose results must never be reused.
     cacheable: ClassVar[bool] = True
+
+    # ---- human-in-the-loop (see InteractiveMaskRefiner for a full example) ---------------
+    # When True the engine pauses this node per batch item (status ``awaiting_user_input``),
+    # stores what ``prepare_interaction`` returns (typed by ``editor_ports``) and waits for the
+    # browser to submit values for ``response_ports``; then ``process`` runs with
+    # ``context.user_input`` set. Independent branches keep running meanwhile.
+    interactive: ClassVar[bool] = False
+    interaction_kind: ClassVar[str] = ""  # which frontend editor to open, e.g. "mask_editor"
+    editor_ports: ClassVar[list[Port]] = []
+    response_ports: ClassVar[list[Port]] = []
+
+    # ---- batch providers (see IiifImporter) ---------------------------------------------
+    # A source node may *define* the batch (e.g. pages of a remote manuscript) instead of
+    # reading user uploads. ``fetch_batch`` runs once per run, before any item executes.
+    provides_batch: ClassVar[bool] = False
 
     _is_set_up: bool = False
 
@@ -121,6 +154,24 @@ class BaseProcessor[ConfigT: BaseModel](ABC):
         self, inputs: dict[str, Any], config: ConfigT, context: ProcessContext
     ) -> dict[str, Any]:
         """Transform ``inputs`` (keyed by input port name) into outputs (keyed by output port)."""
+
+    def needs_input(self, inputs: dict[str, Any], config: ConfigT) -> bool:
+        """Interactive nodes: return False to skip the pause (e.g. an ``auto_accept`` option)."""
+        return self.interactive
+
+    def prepare_interaction(
+        self, inputs: dict[str, Any], config: ConfigT, context: ProcessContext
+    ) -> dict[str, Any]:
+        """Interactive nodes: values for the browser editor, keyed by ``editor_ports`` name."""
+        raise NotImplementedError(f"{self.id} is interactive but has no prepare_interaction()")
+
+    def interaction_params(self, config: ConfigT) -> dict[str, Any]:
+        """Interactive nodes: extra JSON-serialisable hints for the editor (colours, labels...)."""
+        return {}
+
+    def fetch_batch(self, config: ConfigT, context: BatchFetchContext) -> list[FetchedFile]:
+        """Batch providers: return the files that make up this run's batch."""
+        raise NotImplementedError(f"{self.id} does not provide a batch")
 
     # ------------------------------------------------------------------ helpers
     @classmethod

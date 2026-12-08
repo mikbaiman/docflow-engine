@@ -19,7 +19,7 @@ export type FieldDescriptor =
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step: number; integer: boolean })
   | (FieldBase & { kind: 'enum'; options: { value: string | number; label: string }[] })
   | (FieldBase & { kind: 'boolean' })
-  | (FieldBase & { kind: 'text'; maxLength?: number })
+  | (FieldBase & { kind: 'text'; maxLength?: number; multiline: boolean })
   | (FieldBase & { kind: 'unsupported' })
 
 function resolve(schema: JsonSchema, root: JsonSchema): JsonSchema {
@@ -93,7 +93,14 @@ export function describeFields(schema: JsonSchema): FieldDescriptor[] {
       }
       return { ...base, kind: 'number', min, max, step, integer }
     }
-    if (type === 'string') return { ...base, kind: 'text', maxLength: prop.maxLength }
+    if (type === 'string') {
+      return {
+        ...base,
+        kind: 'text',
+        maxLength: prop.maxLength,
+        multiline: prop['x-widget'] === 'textarea',
+      }
+    }
     return { ...base, kind: 'unsupported' }
   })
 }

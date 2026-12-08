@@ -15,6 +15,8 @@ export interface PortTypeSchema {
   description: string
   parent: string | null
   media_type: string
+  /** The artifact viewer can render values of this type as an image. */
+  previewable: boolean
 }
 
 /** The subset of JSON Schema that Pydantic emits for plugin configs. */
@@ -41,6 +43,7 @@ export interface JsonSchema {
   oneOf?: JsonSchema[]
   'x-step'?: number
   'x-visible-if'?: Record<string, unknown>
+  'x-widget'?: 'textarea'
   [key: string]: unknown
 }
 
@@ -55,6 +58,11 @@ export interface PluginManifest {
   outputs: PortSchema[]
   config_schema: JsonSchema
   execution_mode: 'local' | 'interactive' | 'remote'
+  /** Pauses per document for browser input (human in the loop). */
+  interactive: boolean
+  interaction_kind: string | null
+  /** Source node that defines the run's batch itself (e.g. IIIF importer). */
+  provides_batch: boolean
   source: string
 }
 

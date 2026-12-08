@@ -1,28 +1,30 @@
-import { ChevronLeft, ChevronRight, Download, Eye, EyeOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Eye, EyeOff, FileArchive } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/lib/cn'
-import { isImageType, portColor } from '@/lib/ports'
+import { isPreviewable, portColor } from '@/lib/ports'
 import { api } from '@/services/api'
 import { useCatalogStore } from '@/store/catalogStore'
 import { usePipelineStore } from '@/store/pipelineStore'
 import { useRunStore } from '@/store/runStore'
 
-function JsonPreview({ artifactId }: { artifactId: string }) {
+function TextPreview({ artifactId, json }: { artifactId: string; json: boolean }) {
   const [data, setData] = useState<string>('Loading…')
   useEffect(() => {
     let alive = true
-    api
-      .getArtifactJson(artifactId)
-      .then((d) => alive && setData(JSON.stringify(d, null, 2)))
+    const load = json
+      ? api.getArtifactJson(artifactId).then((d) => JSON.stringify(d, null, 2))
+      : api.getArtifactText(artifactId)
+    load
+      .then((d) => alive && setData(d))
       .catch((e: Error) => alive && setData(e.message))
     return () => {
       alive = false
     }
-  }, [artifactId])
+  }, [artifactId, json])
   return (
     <pre className="max-h-full w-full max-w-xl overflow-auto rounded-xl bg-zinc-900 p-4 font-mono text-xs text-zinc-100">
       {data}
@@ -127,15 +129,27 @@ export function ArtifactViewer() {
       </div>
 
       <div className="checkerboard relative flex h-[65vh] items-center justify-center p-4">
-        {shownId && (showSource || isImageType(ref?.port_type ?? '', portTypes)) ? (
+        {shownId && (showSource || isPreviewable(ref?.port_type ?? '', portTypes)) ? (
           <img
             key={shownId}
             src={api.previewUrl(shownId, 2048)}
             alt="artifact"
             className="max-h-full max-w-full rounded object-contain shadow-sm"
           />
+        ) : ref && ref.media_type === 'application/zip' ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-zinc-200">
+            <FileArchive className="size-8 text-zinc-400" strokeWidth={1.5} />
+            <p className="text-sm font-medium text-zinc-800">{item?.filename} · zip archive</p>
+            <a
+              href={api.artifactUrl(ref.id)}
+              download={`${(item?.filename ?? 'bundle').replace(/\.[^.]+$/, '')}.zip`}
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-zinc-900 px-3.5 text-sm font-medium text-white hover:bg-zinc-800"
+            >
+              <Download className="size-4" /> Download .zip
+            </a>
+          </div>
         ) : ref ? (
-          <JsonPreview artifactId={ref.id} />
+          <TextPreview artifactId={ref.id} json={ref.media_type === 'application/json'} />
         ) : (
           <p className="text-sm text-zinc-500">{state?.error ?? 'No output for this item.'}</p>
         )}
@@ -176,7 +190,7 @@ export function ArtifactViewer() {
                 )}
                 title={it.filename}
               >
-                {thumb && isImageType(thumb.port_type, portTypes) && (
+                {thumb && isPreviewable(thumb.port_type, portTypes) && (
                   <img src={api.previewUrl(thumb.id, 128)} alt="" className="h-full w-full object-cover" />
                 )}
               </button>

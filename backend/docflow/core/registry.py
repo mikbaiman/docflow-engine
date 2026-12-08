@@ -147,6 +147,9 @@ class PluginRegistry:
             outputs=[_port_schema(p) for p in proc.outputs],
             config_schema=proc.config_schema(),
             execution_mode=proc.execution_mode,
+            interactive=proc.interactive,
+            interaction_kind=proc.interaction_kind or None,
+            provides_batch=proc.provides_batch,
             source=self._sources[plugin_id],
         )
 
@@ -162,6 +165,7 @@ class PluginRegistry:
                 description=t.description,
                 parent=t.parent,
                 media_type=t.codec.media_type,
+                previewable=t.previewable,
             )
             for t in all_port_types()
         ]
@@ -190,3 +194,13 @@ def _validate_processor_class(cls: type[BaseProcessor]) -> None:
             raise PluginError(f"{cls.__name__} has duplicate {kind} port names")
     if not cls.outputs:
         raise PluginError(f"{cls.__name__} must declare at least one output port")
+    if cls.interactive:
+        if not cls.interaction_kind or not cls.editor_ports or not cls.response_ports:
+            raise PluginError(
+                f"{cls.__name__} is interactive: set interaction_kind, editor_ports and "
+                "response_ports"
+            )
+        if cls.cacheable:
+            raise PluginError(f"{cls.__name__}: interactive processors must set cacheable=False")
+    if cls.provides_batch and cls.inputs:
+        raise PluginError(f"{cls.__name__}: batch providers are source nodes (no inputs)")

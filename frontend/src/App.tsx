@@ -2,6 +2,7 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { Loader2, ServerCrash } from 'lucide-react'
 
 import { ArtifactViewer } from '@/components/batch/ArtifactViewer'
+import { InteractionHost } from '@/components/hitl/InteractionHost'
 import { BatchPanel } from '@/components/batch/BatchPanel'
 import { PipelineCanvas } from '@/components/canvas/PipelineCanvas'
 import { NodeInspector } from '@/components/inspector/NodeInspector'
@@ -61,6 +62,7 @@ export default function App() {
           </main>
         </CatalogGate>
         <ArtifactViewer />
+        <InteractionHost />
       </div>
     </ReactFlowProvider>
   )

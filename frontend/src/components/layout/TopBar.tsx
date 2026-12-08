@@ -1,10 +1,11 @@
-import { AlertTriangle, CircleCheck, FileDown, FileUp, Loader2, Play, Trash2 } from 'lucide-react'
+import { AlertTriangle, Brush, CircleCheck, Download, Loader2, Play, Trash2, Upload } from 'lucide-react'
 import { useRef } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import { toPipelineSpec } from '@/lib/pipeline'
 import { usePipelineStore } from '@/store/pipelineStore'
-import { isActive, useRunStore } from '@/store/runStore'
+import { useCatalogStore } from '@/store/catalogStore'
+import { awaitingTargets, isActive, useRunStore } from '@/store/runStore'
 import type { PipelineSpec } from '@/types/pipeline'
 
 import { ExamplesMenu } from './ExamplesMenu'
@@ -12,8 +13,23 @@ import { ExamplesMenu } from './ExamplesMenu'
 function RunStatusText() {
   const run = useRunStore((s) => s.run)
   const runError = useRunStore((s) => s.runError)
+  const openEditor = useRunStore((s) => s.openEditor)
   if (runError) return <span className="text-red-600">{runError}</span>
   if (!run) return null
+  if (run.status === 'awaiting_input') {
+    const waiting = awaitingTargets(run)
+    return (
+      <button
+        type="button"
+        onClick={() => waiting[0] && openEditor(waiting[0])}
+        className="flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 font-medium whitespace-nowrap text-violet-700 transition hover:bg-violet-200"
+        title="Open the editor for the next document waiting for you"
+      >
+        <Brush className="size-3.5" /> {waiting.length} need input · Review
+      </button>
+    )
+  }
+  if (run.error) return <span className="text-red-600">{run.error}</span>
   const total = run.items.length * run.order.length
   const done = Object.values(run.node_summary).reduce((acc, n) => acc + n.done, 0)
   if (isActive(run)) {
@@ -46,6 +62,11 @@ export function TopBar() {
   const running = useRunStore((s) => isActive(s.run))
   const startRun = useRunStore((s) => s.startRun)
   const fileRef = useRef<HTMLInputElement>(null)
+  const plugins = useCatalogStore((s) => s.plugins)
+  const providerNode = usePipelineStore((s) =>
+    s.nodes.find((n) => plugins[n.data.pluginId]?.provides_batch),
+  )
+  const providerName = providerNode ? plugins[providerNode.data.pluginId]?.name : undefined
 
   const currentSpec = () => {
     const { nodes, edges, name: n } = usePipelineStore.getState()
@@ -53,7 +74,8 @@ export function TopBar() {
   }
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify(currentSpec(), null, 2)], { type: 'application/json' })
+    const doc = { format: 'docflow.workflow/v1', exported_at: new Date().toISOString(), ...currentSpec() }
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = Object.assign(document.createElement('a'), {
       href: url,
@@ -65,14 +87,20 @@ export function TopBar() {
 
   const importJson = async (file: File) => {
     try {
-      loadSpec(JSON.parse(await file.text()) as PipelineSpec)
+      const raw = JSON.parse(await file.text()) as Partial<PipelineSpec> & {
+        pipeline?: PipelineSpec
+      }
+      // Accept an exported workflow, a bare PipelineSpec, or an examples/workflows preset.
+      const spec = raw.pipeline ?? raw
+      if (!Array.isArray(spec.nodes) || !Array.isArray(spec.edges)) throw new Error('shape')
+      loadSpec({ name: spec.name ?? file.name.replace(/\.json$/, ''), nodes: spec.nodes, edges: spec.edges })
     } catch {
-      window.alert('Could not read that file as a docflow pipeline.')
+      window.alert('Could not read that file as a docflow workflow (expected nodes + edges).')
     }
   }
 
-  const disabledReason = !batch
-    ? 'Upload images first'
+  const disabledReason = !batch && !providerNode
+    ? 'Upload images first (or add a IIIF importer)'
     : nodeCount === 0
       ? 'Add some nodes'
       : issueCount > 0
@@ -95,11 +123,11 @@ export function TopBar() {
 
       <ExamplesMenu />
       <div className="flex items-center gap-0.5">
-        <Button variant="ghost" size="icon" title="Export pipeline JSON" onClick={exportJson}>
-          <FileDown className="size-4" />
+        <Button variant="ghost" size="sm" title="Import workflow JSON" onClick={() => fileRef.current?.click()}>
+          <Upload className="size-3.5" /> Import
         </Button>
-        <Button variant="ghost" size="icon" title="Import pipeline JSON" onClick={() => fileRef.current?.click()}>
-          <FileUp className="size-4" />
+        <Button variant="ghost" size="sm" title="Export workflow JSON" onClick={exportJson}>
+          <Download className="size-3.5" /> Export
         </Button>
         <Button variant="ghost" size="icon" title="Clear canvas" onClick={clear}>
           <Trash2 className="size-4" />
@@ -130,15 +158,18 @@ export function TopBar() {
       <Button
         variant="primary"
         disabled={!!disabledReason || running || starting}
-        title={disabledReason ?? 'Run pipeline on the whole batch'}
-        onClick={() => void startRun(currentSpec())}
+        title={
+          disabledReason ??
+          (providerName ? `Run on the pages imported by ${providerName}` : 'Run pipeline on the whole batch')
+        }
+        onClick={() => void startRun(currentSpec(), !providerNode)}
       >
         {running || starting ? (
           <Loader2 className="size-4 animate-spin" />
         ) : (
           <Play className="size-3.5 fill-current" />
         )}
-        Run{batch ? ` on ${batch.items.length}` : ''}
+        {providerNode ? 'Import & run' : `Run${batch ? ` on ${batch.items.length}` : ''}`}
       </Button>
     </header>
   )

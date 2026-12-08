@@ -5,7 +5,7 @@ import { memo, useMemo } from 'react'
 import { PluginIcon } from '@/components/ui/PluginIcon'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/lib/cn'
-import { isCompatible, isImageType, portColor } from '@/lib/ports'
+import { isCompatible, isPreviewable, portColor } from '@/lib/ports'
 import { describeFields, isVisible } from '@/lib/schema'
 import { api } from '@/services/api'
 import { useCatalogStore } from '@/store/catalogStore'
@@ -38,6 +38,10 @@ function ProcessorNodeComponent({ id, data, selected }: NodeProps<ProcessorNodeT
   const summary = useRunStore((s) => s.run?.node_summary[id])
   const firstOutputs = useRunStore((s) => s.run?.items[0]?.nodes[id]?.outputs)
   const openViewer = useRunStore((s) => s.openViewer)
+  const openEditor = useRunStore((s) => s.openEditor)
+  const firstAwaiting = useRunStore(
+    (s) => s.run?.items.findIndex((it) => it.nodes[id]?.status === 'awaiting_user_input') ?? -1,
+  )
   const dragging = useConnection(connectionKey)
 
   const fromType = useMemo(() => {
@@ -87,7 +91,7 @@ function ProcessorNodeComponent({ id, data, selected }: NodeProps<ProcessorNodeT
   }
 
   const previewPort = manifest.outputs.find(
-    (p) => isImageType(p.type, portTypes) && firstOutputs?.[p.name],
+    (p) => isPreviewable(p.type, portTypes) && firstOutputs?.[p.name],
   )
   const preview = previewPort && firstOutputs?.[previewPort.name]
   const accent = portColor(manifest.outputs[0]?.type ?? '', portTypes)
@@ -98,6 +102,7 @@ function ProcessorNodeComponent({ id, data, selected }: NodeProps<ProcessorNodeT
     <div
       className={cn(
         'group w-60 overflow-hidden rounded-xl border bg-white shadow-sm transition-[box-shadow,border-color]',
+        summary?.status === 'awaiting_user_input' && 'border-violet-300 ring-4 ring-violet-500/10',
         selected
           ? 'border-zinc-900 shadow-md ring-4 ring-zinc-900/5'
           : 'border-zinc-200 hover:border-zinc-300 hover:shadow',
@@ -118,6 +123,7 @@ function ProcessorNodeComponent({ id, data, selected }: NodeProps<ProcessorNodeT
           </div>
           <div className="truncate text-[10px] tracking-wide text-zinc-400 uppercase">
             {manifest.category}
+            {manifest.interactive && <span className="ml-1 text-violet-500">· interactive</span>}
           </div>
         </div>
         {issueCount > 0 && (
@@ -125,7 +131,16 @@ function ProcessorNodeComponent({ id, data, selected }: NodeProps<ProcessorNodeT
             <AlertTriangle className="size-4" />
           </span>
         )}
-        {summary && summary.status !== 'pending' && (
+        {summary?.status === 'awaiting_user_input' ? (
+          <button
+            type="button"
+            className="nodrag rounded-full transition hover:brightness-95"
+            title="Open the editor for the next document"
+            onClick={() => firstAwaiting >= 0 && openEditor({ nodeId: id, itemIndex: firstAwaiting })}
+          >
+            <StatusBadge status="awaiting_user_input" label={`Review ${summary.awaiting}`} />
+          </button>
+        ) : summary && summary.status !== 'pending' && (
           <StatusBadge
             status={summary.status}
             label={summary.total > 1 && summary.status === 'running' ? `${summary.done}/${summary.total}` : undefined}

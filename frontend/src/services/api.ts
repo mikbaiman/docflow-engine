@@ -64,11 +64,28 @@ export const api = {
   validatePipeline: (pipeline: PipelineSpec, signal?: AbortSignal) =>
     request<ValidationResult>('/pipelines/validate', { ...json(pipeline), signal }),
 
-  startRun: (pipeline: PipelineSpec, batchId: string) =>
+  /** `batchId` may be null when the pipeline has a batch-providing source (IIIF). */
+  startRun: (pipeline: PipelineSpec, batchId: string | null) =>
     request<Run>('/runs', json({ pipeline, batch_id: batchId })),
+  /** Resume a node paused for human input; one multipart field per response port. */
+  submitInput: (runId: string, itemId: string, nodeId: string, fields: Record<string, Blob>) => {
+    const form = new FormData()
+    Object.entries(fields).forEach(([name, blob]) => form.append(name, blob, `${name}.png`))
+    return request<Run>(`/runs/${runId}/items/${itemId}/nodes/${nodeId}/input`, {
+      method: 'POST',
+      body: form,
+    })
+  },
+  nodeDownloadUrl: (runId: string, nodeId: string) =>
+    `${BASE}/api/runs/${runId}/nodes/${nodeId}/download`,
   getRun: (runId: string) => request<Run>(`/runs/${runId}`),
 
   getArtifactJson: <T = unknown>(artifactId: string) => request<T>(`/artifacts/${artifactId}`),
+  getArtifactText: async (artifactId: string) => {
+    const res = await fetch(`${BASE}/api/artifacts/${artifactId}`)
+    if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText}`, null)
+    return res.text()
+  },
   artifactUrl: (artifactId: string) => `${BASE}/api/artifacts/${artifactId}`,
   previewUrl: (artifactId: string, size = 512) =>
     `${BASE}/api/artifacts/${artifactId}/preview?size=${size}`,
